@@ -1,7 +1,22 @@
-// app.js (обновлённый — улучшенный подбор вариантов)
+// app.js (обновлённый — улучшенный подбор вариантов + цветной пиньинь + звук)
 // Зависит от ./words.js (export const HSK1_WORDS)
 import { HSK1_WORDS } from './words.js';
 
+// --- Воспроизведение звука через Web Speech API ---
+function playCharacterSound(hanzi) {
+  if ('speechSynthesis' in window) {
+    // Останавливаем предыдущее воспроизведение
+    speechSynthesis.cancel();
+    
+    const utterance = new SpeechSynthesisUtterance(hanzi);
+    utterance.lang = 'zh-CN';
+    utterance.rate = 0.8; // немного медленнее для четкости
+    
+    speechSynthesis.speak(utterance);
+  } else {
+    console.log('Ваш браузер не поддерживает синтез речи');
+  }
+}
 // Simple debug helper prints stack-friendly messages
 function dbg(msg, ...rest){ console.log('%c[HSK_DBG] %c'+msg,'color:#fff;background:#0b84ff;padding:2px 6px;border-radius:4px','', ...rest); }
 
@@ -25,6 +40,69 @@ function loadKnown(){
 function saveKnown(arr){ localStorage.setItem(LS_KNOWN, JSON.stringify(arr)); }
 
 let known = new Set(loadKnown());
+
+// --- Цветной пиньинь ---
+function colorizePinyin(pinyinStr) {
+  if (!pinyinStr) return '';
+  
+  // Разбиваем на слоги (разделители - пробелы, апострофы, дефисы)
+  const syllables = pinyinStr.split(/([\s'-]+)/);
+  
+  return syllables.map(syllable => {
+    // Пропускаем разделители
+    if (/^[\s'-]+$/.test(syllable)) return syllable;
+    
+    // Определяем тон слога
+    let tone = 0;
+    let coloredSyllable = syllable;
+    
+    // Проверяем наличие диакритических знаков тонов
+    if (/[āáǎà]/.test(syllable)) {
+      coloredSyllable = syllable.normalize("NFD").replace(/[\u0300-\u036f]/g, 'a');
+      if (syllable.includes('ā')) tone = 1;
+      else if (syllable.includes('á')) tone = 2;
+      else if (syllable.includes('ǎ')) tone = 3;
+      else if (syllable.includes('à')) tone = 4;
+    }
+    else if (/[ēéěè]/.test(syllable)) {
+      coloredSyllable = syllable.normalize("NFD").replace(/[\u0300-\u036f]/g, 'e');
+      if (syllable.includes('ē')) tone = 1;
+      else if (syllable.includes('é')) tone = 2;
+      else if (syllable.includes('ě')) tone = 3;
+      else if (syllable.includes('è')) tone = 4;
+    }
+    else if (/[īíǐì]/.test(syllable)) {
+      coloredSyllable = syllable.normalize("NFD").replace(/[\u0300-\u036f]/g, 'i');
+      if (syllable.includes('ī')) tone = 1;
+      else if (syllable.includes('í')) tone = 2;
+      else if (syllable.includes('ǐ')) tone = 3;
+      else if (syllable.includes('ì')) tone = 4;
+    }
+    else if (/[ōóǒò]/.test(syllable)) {
+      coloredSyllable = syllable.normalize("NFD").replace(/[\u0300-\u036f]/g, 'o');
+      if (syllable.includes('ō')) tone = 1;
+      else if (syllable.includes('ó')) tone = 2;
+      else if (syllable.includes('ǒ')) tone = 3;
+      else if (syllable.includes('ò')) tone = 4;
+    }
+    else if (/[ūúǔù]/.test(syllable)) {
+      coloredSyllable = syllable.normalize("NFD").replace(/[\u0300-\u036f]/g, 'u');
+      if (syllable.includes('ū')) tone = 1;
+      else if (syllable.includes('ú')) tone = 2;
+      else if (syllable.includes('ǔ')) tone = 3;
+      else if (syllable.includes('ù')) tone = 4;
+    }
+    else if (/[ǖǘǚǜ]/.test(syllable)) {
+      coloredSyllable = syllable.normalize("NFD").replace(/[\u0300-\u036f]/g, 'ü');
+      if (syllable.includes('ǖ')) tone = 1;
+      else if (syllable.includes('ǘ')) tone = 2;
+      else if (syllable.includes('ǚ')) tone = 3;
+      else if (syllable.includes('ǜ')) tone = 4;
+    }
+    
+    return `<span class="ton${tone}">${syllable}</span>`;
+  }).join('');
+}
 
 // --- Menu
 const btnDict = el('btn-dict'), btnCards = el('btn-cards'), btnTest = el('btn-test');
@@ -57,7 +135,36 @@ function renderDict(){
   HSK1_WORDS.forEach(w=>{
     const row = document.createElement('div');
     row.className = 'row' + (known.has(w.id) ? ' known' : '');
-    row.innerHTML = `<div class="left"><div class="hanzi">${w.hanzi}</div><div class="pinyin">${w.pinyin} — ${w.russian}</div></div>`;
+    
+    // Создаем контейнер для левой части с кнопкой звука
+    const leftContainer = document.createElement('div');
+    leftContainer.className = 'left';
+    leftContainer.style.display = 'flex';
+    leftContainer.style.alignItems = 'center';
+    leftContainer.style.gap = '10px';
+    
+    // Кнопка звука
+    const soundBtn = document.createElement('button');
+    soundBtn.innerHTML = '🔔';
+    soundBtn.className = 'sound-btn';
+    soundBtn.style.background = 'none';
+    soundBtn.style.border = 'none';
+    soundBtn.style.cursor = 'pointer';
+    soundBtn.style.fontSize = '16px';
+    soundBtn.onclick = (e) => {
+      e.stopPropagation();
+      playCharacterSound(w.hanzi);
+    };
+    
+    // Текстовая информация
+    const textContainer = document.createElement('div');
+    textContainer.innerHTML = `<div class="hanzi">${w.hanzi}</div><div class="pinyin">${colorizePinyin(w.pinyin)} — ${w.russian}</div>`;
+    
+    leftContainer.appendChild(soundBtn);
+    leftContainer.appendChild(textContainer);
+    
+    row.appendChild(leftContainer);
+    
     const cb = document.createElement('input');
     cb.type='checkbox'; cb.checked = known.has(w.id);
     cb.addEventListener('change', ()=>{
@@ -119,9 +226,28 @@ function startCards(){
 
 function renderCard(){
   const w = cardList[cardIndex];
-  if(!w){ cardHanzi.textContent='—'; cardPinyin.textContent='—'; return; }
+  if(!w){ cardHanzi.textContent='—'; cardPinyin.innerHTML='—'; return; }
   cardHanzi.textContent = w.hanzi;
-  cardPinyin.textContent = w.pinyin;
+  cardPinyin.innerHTML = colorizePinyin(w.pinyin);
+  
+  // Удаляем старую кнопку звука, если есть
+  const oldSoundBtn = document.querySelector('.card-sound-btn');
+  if (oldSoundBtn) oldSoundBtn.remove();
+  
+  // Добавляем кнопку звука в карточку
+  const soundBtn = document.createElement('button');
+  soundBtn.innerHTML = '🔔';
+  soundBtn.className = 'sound-btn card-sound-btn';
+  soundBtn.style.background = 'none';
+  soundBtn.style.border = 'none';
+  soundBtn.style.cursor = 'pointer';
+  soundBtn.style.fontSize = '20px';
+  soundBtn.style.marginTop = '10px';
+  soundBtn.onclick = () => playCharacterSound(w.hanzi);
+  
+  // Вставляем кнопку звука после pinyin
+  cardPinyin.parentNode.insertBefore(soundBtn, cardPinyin.nextSibling);
+  
   // clear card-main (if before we've injected russian element)
   const cardMain = document.getElementById('card-main');
   if(cardMain){
@@ -136,7 +262,7 @@ cardOpenBtn.addEventListener('click', ()=>{
   const w = cardList[cardIndex];
   if(!w) return;
   el('card-open').classList.add('hidden');
-  el('card-pinyin').textContent = w.pinyin;
+  el('card-pinyin').innerHTML = colorizePinyin(w.pinyin);
   const rus = document.createElement('div'); rus.textContent = w.russian; rus.style.marginTop='6px';
   const cardMain = document.getElementById('card-main');
   if(cardMain){
@@ -233,12 +359,39 @@ function renderQuestion(){
   const options = makeSmartOptions(cur, os);
   // render main
   const main = el('q-main');
-  main.textContent = formatSide(cur, cs);
+  main.innerHTML = ''; // Очищаем предыдущий контент
+  
+  if (cs === 'pinyin') {
+    main.innerHTML = colorizePinyin(formatSide(cur, cs));
+  } else if (cs === 'hanzi') {
+    const hanziText = document.createElement('span');
+    hanziText.textContent = formatSide(cur, cs);
+    main.appendChild(hanziText);
+    
+    // Добавляем кнопку звука для иероглифов
+    const soundBtn = document.createElement('button');
+    soundBtn.innerHTML = '🔔';
+    soundBtn.className = 'sound-btn';
+    soundBtn.style.background = 'none';
+    soundBtn.style.border = 'none';
+    soundBtn.style.cursor = 'pointer';
+    soundBtn.style.fontSize = '16px';
+    soundBtn.style.marginLeft = '10px';
+    soundBtn.onclick = () => playCharacterSound(cur.hanzi);
+    main.appendChild(soundBtn);
+  } else {
+    main.textContent = formatSide(cur, cs);
+  }
+  
   const optsEl = el('options'); optsEl.innerHTML='';
   options.forEach((opt, idx)=>{
     const btn = document.createElement('button');
     btn.className = 'option';
-    btn.textContent = formatSide(opt, os);
+    if (os === 'pinyin') {
+      btn.innerHTML = colorizePinyin(formatSide(opt, os));
+    } else {
+      btn.textContent = formatSide(opt, os);
+    }
     btn.onclick = ()=>onAnswer(btn, opt, cur);
     optsEl.appendChild(btn);
   });

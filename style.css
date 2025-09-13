@@ -87,3 +87,25 @@ html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg1),#fff
   .list .row .left .hanzi{font-size:18px}
   .card-pinyin{font-size:18px}
 }
+/* --- Цвета для тонов пиньиня --- */
+.ton0 { color: #9933cc; } /* фиолетовый - нейтральный тон */
+.ton1 { color: #ff0000; } /* красный - первый тон */
+.ton2 { color: #ff9900; } /* оранжевый - второй тон */
+.ton3 { color: #00cc00; } /* зеленый - третий тон */
+.ton4 { color: #0066cc; } /* темно-голубой - четвертый тон */
+
+/* --- Кнопка звука --- */
+.sound-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+
+.sound-btn:hover {
+  transform: scale(1.1);
+  background: rgba(11, 132, 255, 0.1);
+}
